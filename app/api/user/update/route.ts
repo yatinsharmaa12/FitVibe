@@ -5,11 +5,12 @@ import { Workout } from '@/models/workout';
 import { getSessionUser } from '@/lib/auth';
 import { apiError, apiSuccess, getClientIp, readJson } from '@/lib/api';
 import { isRateLimited } from '@/lib/rate-limit';
-import { calculateWorkoutReward, MAX_DAILY_REPS, MAX_REPS_PER_SUBMISSION } from '@/lib/rewards';
+import { calculateWorkoutReward, MAX_ACTIVE_SECONDS_PER_SUBMISSION, MAX_DAILY_REPS, MAX_REPS_PER_SUBMISSION } from '@/lib/rewards';
 import { evaluateChallenges } from '@/lib/challenge-progress';
 import { invalidateCache } from '@/lib/redis';
 import { isRecord, parsePositiveInteger } from '@/lib/validation';
 import { SUPPORTED_EXERCISES, SupportedExercise } from '@/lib/challenges';
+import { getMetForExercise } from '@/lib/activity-met';
 import { logError } from '@/lib/logger';
 
 export async function PUT(request: NextRequest) {
@@ -36,6 +37,10 @@ export async function PUT(request: NextRequest) {
     const clientWorkoutId = body.clientWorkoutId;
     const exercise = body.exercise;
     const reps = parsePositiveInteger(body.reps, MAX_REPS_PER_SUBMISSION);
+    const activeSeconds = parsePositiveInteger(
+      body.activeSeconds,
+      MAX_ACTIVE_SECONDS_PER_SUBMISSION
+    );
 
     if (
       typeof clientWorkoutId !== 'string' ||
@@ -69,7 +74,12 @@ export async function PUT(request: NextRequest) {
       return apiError(429, 'Daily workout limit reached');
     }
 
-    const reward = calculateWorkoutReward(reps);
+    const met = getMetForExercise(exercise as SupportedExercise);
+    const reward = calculateWorkoutReward(reps, {
+      met,
+      weightKg: user.weightKg ?? null,
+      activeSeconds,
+    });
 
     try {
       await Workout.create({
@@ -77,7 +87,12 @@ export async function PUT(request: NextRequest) {
         clientWorkoutId,
         exercise,
         reps,
-        ...reward,
+        ...(activeSeconds !== null ? { activeSeconds } : {}),
+        ...(reward.estimatedActiveCalories !== null
+          ? { calories: reward.estimatedActiveCalories }
+          : {}),
+        points: reward.points,
+        tokens: reward.tokens,
       });
     } catch (error) {
       if (isRecord(error) && error.code === 11000) {
@@ -88,7 +103,13 @@ export async function PUT(request: NextRequest) {
 
     const updatedUser = await User.findByIdAndUpdate(
       user._id,
-      { $inc: { calories: reward.calories, points: reward.points, tokens: reward.tokens } },
+      {
+        $inc: {
+          calories: reward.estimatedActiveCalories ?? 0,
+          points: reward.points,
+          tokens: reward.tokens,
+        },
+      },
       { new: true }
     )
       .select('calories points token')

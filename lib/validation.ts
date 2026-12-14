@@ -37,6 +37,12 @@ export function parsePositiveInteger(value: unknown, max = 100000): number | nul
   return value;
 }
 
+export function validateWeightKg(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  if (value < 20 || value > 400) return null;
+  return Math.round(value * 10) / 10;
+}
+
 export type PoseKeypointInput = {
   x: number;
   y: number;

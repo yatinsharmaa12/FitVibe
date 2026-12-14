@@ -15,9 +15,11 @@ import { getCached, invalidateCache } from '@/lib/redis';
 import {
   calculatePercentile,
   calculateWorkoutReward,
+  MAX_ACTIVE_SECONDS_PER_SUBMISSION,
   MAX_DAILY_REPS,
   MAX_REPS_PER_SUBMISSION,
 } from '@/lib/rewards';
+import { getMetForExercise } from '@/lib/activity-met';
 import {
   CHALLENGES,
   getChallengeById,
@@ -34,6 +36,7 @@ import {
   validateOtp,
   validatePassword,
   validatePoseKeypoints,
+  validateWeightKg,
   type PoseKeypointInput,
 } from '@/lib/validation';
 import { logError, logInfo } from '@/lib/logger';
@@ -133,6 +136,7 @@ export const resolvers = {
           points: user.points ?? 0,
           calories: user.calories ?? 0,
           tokens: user.token ?? 0,
+          weightKg: user.weightKg ?? null,
           rank: higherRankedUsers + 1,
           totalUsers,
           percentile: calculatePercentile(totalUsers, lowerRankedUsers),
@@ -454,7 +458,7 @@ export const resolvers = {
 
     recordWorkout: async (
       _parent: unknown,
-      args: { input: { clientWorkoutId: string; exercise: string; reps: number } },
+      args: { input: { clientWorkoutId: string; exercise: string; reps: number; activeSeconds?: number | null } },
       ctx: GraphQLContext
     ) => {
       try {
@@ -471,6 +475,10 @@ export const resolvers = {
 
         const { clientWorkoutId, exercise } = args.input;
         const reps = parsePositiveInteger(args.input.reps, MAX_REPS_PER_SUBMISSION);
+        const activeSeconds = parsePositiveInteger(
+          args.input.activeSeconds ?? undefined,
+          MAX_ACTIVE_SECONDS_PER_SUBMISSION
+        );
 
         if (
           typeof clientWorkoutId !== 'string' ||
@@ -501,7 +509,12 @@ export const resolvers = {
           throw rateLimitedError('Daily workout limit reached');
         }
 
-        const reward = calculateWorkoutReward(reps);
+        const met = getMetForExercise(exercise as SupportedExercise);
+        const reward = calculateWorkoutReward(reps, {
+          met,
+          weightKg: user.weightKg ?? null,
+          activeSeconds,
+        });
 
         try {
           await Workout.create({
@@ -509,7 +522,12 @@ export const resolvers = {
             clientWorkoutId,
             exercise,
             reps,
-            ...reward,
+            ...(activeSeconds !== null ? { activeSeconds } : {}),
+            ...(reward.estimatedActiveCalories !== null
+              ? { calories: reward.estimatedActiveCalories }
+              : {}),
+            points: reward.points,
+            tokens: reward.tokens,
           });
         } catch (error) {
           if (isRecord(error) && error.code === 11000) {
@@ -525,7 +543,13 @@ export const resolvers = {
 
         const updatedUser = await User.findByIdAndUpdate(
           user._id,
-          { $inc: { calories: reward.calories, points: reward.points, token: reward.tokens } },
+          {
+            $inc: {
+              calories: reward.estimatedActiveCalories ?? 0,
+              points: reward.points,
+              token: reward.tokens,
+            },
+          },
           { new: true }
         )
           .select('calories points token')
@@ -731,7 +755,7 @@ Team FitVibe`,
 
     updateProfile: async (
       _parent: unknown,
-      args: { input: { name?: string | null; currentPassword?: string | null; newPassword?: string | null } },
+      args: { input: { name?: string | null; currentPassword?: string | null; newPassword?: string | null; weightKg?: number | null } },
       ctx: GraphQLContext
     ) => {
       try {
@@ -750,8 +774,9 @@ Team FitVibe`,
         const hasName = input.name !== undefined && input.name !== null;
         const hasNewPassword =
           typeof input.newPassword === 'string' && input.newPassword.length > 0;
+        const hasWeightKg = input.weightKg !== undefined && input.weightKg !== null;
 
-        if (!hasName && !hasNewPassword) {
+        if (!hasName && !hasNewPassword && !hasWeightKg) {
           throw badInputError('Nothing to update');
         }
 
@@ -786,6 +811,14 @@ Team FitVibe`,
 
           user.password = await bcrypt.hash(input.newPassword as string, 10);
           if (!user.provider) user.provider = 'credentials';
+        }
+
+        if (hasWeightKg) {
+          const weightKg = validateWeightKg(input.weightKg);
+          if (weightKg === null) {
+            throw badInputError('Weight must be between 20 and 400 kg');
+          }
+          user.weightKg = weightKg;
         }
 
         await user.save();

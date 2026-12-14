@@ -17,6 +17,7 @@ export const typeDefs = /* GraphQL */ `
     points: Int!
     calories: Int!
     tokens: Int!
+    weightKg: Float
     rank: Int!
     totalUsers: Int!
     percentile: Float!
@@ -84,7 +85,7 @@ export const typeDefs = /* GraphQL */ `
   }
 
   type WorkoutReward {
-    calories: Int!
+    estimatedActiveCalories: Float
     points: Int!
     tokens: Int!
   }
@@ -150,12 +151,14 @@ export const typeDefs = /* GraphQL */ `
     clientWorkoutId: String!
     exercise: String!
     reps: Int!
+    activeSeconds: Int
   }
 
   input UpdateProfileInput {
     name: String
     currentPassword: String
     newPassword: String
+    weightKg: Float
   }
 
   input AddPoseInput {

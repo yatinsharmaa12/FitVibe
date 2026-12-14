@@ -75,6 +75,24 @@ export function useExerciseCounter() {
   });
   const submittingRef = useRef<boolean>(false);
 
+  const activeSecondsRef = useRef<ExerciseCounts>({
+    pushup: 0,
+    pullup: 0,
+    squat: 0,
+    shoulderPress: 0,
+    bicepCurl: 0,
+    custom: 0,
+  });
+  const lastSubmittedActiveSecondsRef = useRef<ExerciseCounts>({
+    pushup: 0,
+    pullup: 0,
+    squat: 0,
+    shoulderPress: 0,
+    bicepCurl: 0,
+    custom: 0,
+  });
+  const [activeSeconds, setActiveSeconds] = useState<number>(0);
+
   const totalReps =
     exerciseCounts.pushup +
     exerciseCounts.pullup +
@@ -85,6 +103,20 @@ export function useExerciseCounter() {
   useEffect(() => {
     countsRef.current = exerciseCounts;
   }, [exerciseCounts]);
+
+  useEffect(() => {
+    if (!enableDetection || !poseDetector || !currExercise || currExercise === "Custom Pose") return;
+
+    const entry = EXERCISE_MAP.find((item) => item.name === currExercise);
+    if (!entry) return;
+
+    const interval = setInterval(() => {
+      activeSecondsRef.current[entry.key] += 1;
+      setActiveSeconds((prev) => prev + 1);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [enableDetection, poseDetector, currExercise]);
 
   useEffect(() => {
     let cancelled = false;
@@ -357,6 +389,8 @@ export function useExerciseCounter() {
         if (current <= alreadySubmitted) continue;
 
         const reps = current - alreadySubmitted;
+        const activeSecondsForReps =
+          activeSecondsRef.current[key] - lastSubmittedActiveSecondsRef.current[key];
         await graphqlRequest<{ recordWorkout: { message: string } }>(
           `mutation RecordWorkout($input: RecordWorkoutInput!) {
             recordWorkout(input: $input) {
@@ -369,11 +403,13 @@ export function useExerciseCounter() {
               clientWorkoutId: crypto.randomUUID(),
               exercise: name,
               reps,
+              activeSeconds: activeSecondsForReps,
             },
           }
         );
 
         lastSubmittedRef.current[key] = current;
+        lastSubmittedActiveSecondsRef.current[key] = activeSecondsRef.current[key];
       }
     } catch (error) {
       console.error("Failed to submit workout rewards:", error);
@@ -395,6 +431,7 @@ export function useExerciseCounter() {
   return {
     exerciseCounts,
     totalReps,
+    activeSeconds,
     videoRef,
     canvasRef,
     enableDetection,

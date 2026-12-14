@@ -53,7 +53,7 @@ export function UserOverview() {
 
   const cards = [
     {
-      name: 'Calories Burned',
+      name: 'Estimated active calories',
       value: displayValue(isLoading ? null : stats.calories),
       unit: 'kcal',
       icon: Activity,

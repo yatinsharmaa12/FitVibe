@@ -10,6 +10,7 @@ export interface IUser extends Document {
   points: number;
   token: number;
   calories: number;
+  weightKg?: number;
   challenges: IUserChallenge[];
   customPoses: IPose[];
   createdAt: Date;
@@ -92,6 +93,11 @@ const userSchema = new mongoose.Schema<IUser>({
     type: Number,
     default: 0,
     min: 0,
+  },
+  weightKg: {
+    type: Number,
+    min: 20,
+    max: 400,
   },
   challenges: [userChallengeSchema],
   customPoses: [poseSchema],

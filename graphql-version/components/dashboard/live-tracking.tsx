@@ -11,6 +11,7 @@ export function LiveTracking() {
   const {
     exerciseCounts,
     totalReps,
+    activeSeconds,
     videoRef,
     canvasRef,
     enableDetection,
@@ -238,6 +239,13 @@ export function LiveTracking() {
           <div className="text-left">
             <div className="text-zinc-500 text-xs uppercase tracking-wider font-semibold mb-1">Current Exercise</div>
             <div className="text-white text-2xl font-bold">{currExercise || "Select Exercise"}</div>
+          </div>
+
+          <div className="text-center">
+            <div className="text-zinc-500 text-xs uppercase tracking-wider font-semibold mb-1">Active Time</div>
+            <div className="text-2xl font-bold text-white">
+              {Math.floor(activeSeconds / 60)}:{String(activeSeconds % 60).padStart(2, "0")}
+            </div>
           </div>
 
           <div className="text-right">

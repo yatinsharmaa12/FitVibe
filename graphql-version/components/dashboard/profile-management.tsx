@@ -13,6 +13,7 @@ import { graphqlRequest } from "@/lib/graphql-client"
 type FormValues = {
   name: string
   email: string
+  weightKg: string
   currentPassword: string
   newPassword: string
 }
@@ -25,6 +26,7 @@ export default function UpdateProfileForm() {
     defaultValues: {
       name: "",
       email: "user@example.com",
+      weightKg: "",
       currentPassword: "",
       newPassword: "",
     },
@@ -40,6 +42,8 @@ export default function UpdateProfileForm() {
   async function onSubmit(values: FormValues) {
     setIsLoading(true)
     try {
+      const weightValue = values.weightKg.trim();
+      const weightKg = weightValue === "" ? undefined : Number(weightValue);
       await graphqlRequest<{ updateProfile: { message: string } }>(
         `mutation UpdateProfile($input: UpdateProfileInput!) {
           updateProfile(input: $input) {
@@ -51,6 +55,7 @@ export default function UpdateProfileForm() {
             name: values.name,
             currentPassword: values.currentPassword,
             newPassword: values.newPassword,
+            ...(weightKg !== undefined ? { weightKg } : {}),
           },
         }
       );
@@ -101,6 +106,35 @@ export default function UpdateProfileForm() {
                   <FormControl>
                     <Input {...field} disabled className="border-white/10 bg-zinc-950 text-zinc-400" />
                   </FormControl>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="weightKg"
+              rules={{
+                validate: (value) => {
+                  if (!value) return true;
+                  const parsed = Number(value);
+                  return (
+                    (Number.isFinite(parsed) && parsed >= 20 && parsed <= 400) ||
+                    "Weight must be between 20 and 400 kg"
+                  );
+                },
+              }}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Weight (kg)</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      placeholder="e.g. 70"
+                      {...field}
+                      className="border-white/10 bg-zinc-950 text-white"
+                    />
+                  </FormControl>
+                  <FormMessage />
                 </FormItem>
               )}
             />

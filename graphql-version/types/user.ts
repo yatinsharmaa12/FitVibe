@@ -29,6 +29,7 @@ export interface IUserLean {
   token?: number;
   points: number;
   calories?: number;
+  weightKg?: number;
   challenges?: IUserChallengeLean[];
   customPoses?: IPoseLean[];
   createdAt?: Date;

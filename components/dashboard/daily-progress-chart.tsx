@@ -20,7 +20,7 @@ const chartData = [
 
 const chartConfig = {
     calories: {
-        label: "Calories",
+        label: "Estimated active calories",
         color: "hsl(var(--chart-1))",
     },
     tokens: {
@@ -34,7 +34,7 @@ export function DailyProgressChart() {
         <Card className="bg-zinc-900 border-white/10 text-white">
             <CardHeader>
                 <CardTitle>Daily Progress</CardTitle>
-                <CardDescription className="text-gray-400">Calories burned over the last 7 days</CardDescription>
+                <CardDescription className="text-gray-400">Estimated active calories over the last 7 days</CardDescription>
             </CardHeader>
             <CardContent>
                 <ChartContainer config={chartConfig} className="max-h-[300px] w-full">
@@ -61,7 +61,7 @@ export function DailyProgressChart() {
                     Trending up by 5.2% this week <TrendingUp className="h-4 w-4" />
                 </div>
                 <div className="leading-none text-muted-foreground">
-                    Showing daily calories burned for the current week
+                    Showing daily estimated active calories for the current week
                 </div>
             </div>
         </Card>

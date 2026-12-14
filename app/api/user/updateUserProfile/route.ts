@@ -5,7 +5,7 @@ import { User } from '@/models/user';
 import { getSessionUser } from '@/lib/auth';
 import { apiError, apiSuccess, readJson } from '@/lib/api';
 import { isRateLimited } from '@/lib/rate-limit';
-import { isRecord, validateName, validatePassword } from '@/lib/validation';
+import { isRecord, validateName, validatePassword, validateWeightKg } from '@/lib/validation';
 import { logError } from '@/lib/logger';
 
 export async function PUT(req: NextRequest) {
@@ -31,8 +31,9 @@ export async function PUT(req: NextRequest) {
 
     const hasName = body.name !== undefined;
     const hasNewPassword = typeof body.newPassword === 'string' && body.newPassword.length > 0;
+    const hasWeightKg = body.weightKg !== undefined;
 
-    if (!hasName && !hasNewPassword) {
+    if (!hasName && !hasNewPassword && !hasWeightKg) {
       return apiError(400, 'Nothing to update');
     }
 
@@ -66,6 +67,14 @@ export async function PUT(req: NextRequest) {
 
       user.password = await bcrypt.hash(body.newPassword as string, 10);
       if (!user.provider) user.provider = 'credentials';
+    }
+
+    if (hasWeightKg) {
+      const weightKg = validateWeightKg(body.weightKg);
+      if (weightKg === null) {
+        return apiError(400, 'Weight must be between 20 and 400 kg');
+      }
+      user.weightKg = weightKg;
     }
 
     await user.save();

@@ -1,9 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { calculatePercentile, calculateWorkoutReward } from '@/lib/rewards';
+import {
+  calculateEstimatedActiveCalories,
+  calculatePercentile,
+  calculateWorkoutReward,
+} from '@/lib/rewards';
 
 describe('calculateWorkoutReward', () => {
-  it('derives calories, points and tokens from reps', () => {
-    expect(calculateWorkoutReward(3)).toEqual({ calories: 15, points: 3, tokens: 30 });
+  it('awards 1 point and 10 tokens per rep and skips calories without inputs', () => {
+    expect(calculateWorkoutReward(3)).toEqual({
+      points: 3,
+      tokens: 30,
+      estimatedActiveCalories: null,
+    });
+  });
+
+  it('adds estimated active calories when MET, weight and active time are present', () => {
+    expect(
+      calculateWorkoutReward(10, { met: 7.5, weightKg: 70, activeSeconds: 3600 })
+    ).toEqual({ points: 10, tokens: 100, estimatedActiveCalories: 455 });
+  });
+
+  it('still awards points and tokens when the calorie estimate is skipped', () => {
+    const reward = calculateWorkoutReward(4, { met: 7.5, weightKg: 70 });
+    expect(reward.points).toBe(4);
+    expect(reward.tokens).toBe(40);
+    expect(reward.estimatedActiveCalories).toBeNull();
   });
 
   it('rejects non-positive, fractional and oversized rep counts', () => {
@@ -11,6 +32,26 @@ describe('calculateWorkoutReward', () => {
     expect(() => calculateWorkoutReward(-5)).toThrow();
     expect(() => calculateWorkoutReward(1.5)).toThrow();
     expect(() => calculateWorkoutReward(5000)).toThrow();
+  });
+});
+
+describe('calculateEstimatedActiveCalories', () => {
+  it('uses (MET - 1) * weightKg * activeSeconds / 3600 and rounds', () => {
+    expect(
+      calculateEstimatedActiveCalories({ met: 3.5, weightKg: 80, activeSeconds: 600 })
+    ).toBe(33);
+  });
+
+  it('returns null when any required factor is missing or invalid', () => {
+    expect(calculateEstimatedActiveCalories({ weightKg: 70, activeSeconds: 600 })).toBeNull();
+    expect(calculateEstimatedActiveCalories({ met: 7.5, activeSeconds: 600 })).toBeNull();
+    expect(calculateEstimatedActiveCalories({ met: 7.5, weightKg: 70 })).toBeNull();
+    expect(
+      calculateEstimatedActiveCalories({ met: 7.5, weightKg: 70, activeSeconds: 0 })
+    ).toBeNull();
+    expect(
+      calculateEstimatedActiveCalories({ met: 1, weightKg: 70, activeSeconds: 600 })
+    ).toBeNull();
   });
 });
 

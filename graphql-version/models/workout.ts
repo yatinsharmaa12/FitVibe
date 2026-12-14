@@ -6,7 +6,8 @@ export interface IWorkout extends Document {
   clientWorkoutId: string;
   exercise: SupportedExercise;
   reps: number;
-  calories: number;
+  activeSeconds?: number;
+  calories?: number;
   points: number;
   tokens: number;
   createdAt: Date;
@@ -17,7 +18,8 @@ const workoutSchema = new mongoose.Schema<IWorkout>({
   clientWorkoutId: { type: String, required: true },
   exercise: { type: String, enum: SUPPORTED_EXERCISES, required: true },
   reps: { type: Number, required: true, min: 1, max: 1000 },
-  calories: { type: Number, required: true, min: 0 },
+  activeSeconds: { type: Number, min: 0 },
+  calories: { type: Number, min: 0 },
   points: { type: Number, required: true, min: 0 },
   tokens: { type: Number, required: true, min: 0 },
 }, {
